@@ -1,6 +1,6 @@
 # Claude Glass
 
-Puts a frosted glass panel behind the chat in Claude Code desktop, on top of almost any animated theme. The panel follows the message box, and shrinks when Token Optimizer opens.
+Puts a frosted glass panel behind the chat in Claude Code desktop, on top of almost any animated theme. The panel follows the message box, and its soft edges fade into the theme. It runs behind Token Optimizer's bar, if you have it.
 
 It makes a **copy** of a theme with the glass added. The original theme is never changed.
 
@@ -52,7 +52,6 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 | `templates/glass.ts.txt` | The glass itself: its shape, blur and color. **Edit this to change the look.** |
 | `templates/picture-live.ts.txt` | Puts the glass over a live theme. |
 | `templates/picture-plain.ts.txt` | Puts the glass over a plain animated theme. |
-| `templates/token-panel.ts.txt` | Notices when Token Optimizer opens. |
 | `test.mjs` | Checks that the tool still works. Run `node --test`. |
 
 ## How it stays light

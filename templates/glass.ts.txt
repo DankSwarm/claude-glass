@@ -1,19 +1,33 @@
 // ---- Claude Glass: a frosted panel behind the chat ----
 
-// How far a spot is from the panel's edge, in points: below 0 is inside.
-const glassEdge = (u: number, v: number): number => {
+// How far the sides fade out past the chat's text, in points. Raise it for softer sides.
+const glassFade = 110
+
+// How far a spot is outside the chat's column, and outside its top or bottom, in points.
+const glassShape = (u: number, v: number): vec2 => {
   const active = composer.z > composer.x
   const middle = active ? (composer.x + composer.z) * 0.5 : 0.492
   const span = active ? (composer.z - composer.x) * 0.5 : 0.21
-  // Distances follow the message box's width, so the panel fits at any size.
-  const unit = max(0.8, 2 * span * size.x / 768)
-  const bottom = active ? max(composer.y, composer.w) + (128 + 90 * GLASS_OPEN) * unit / size.y : 0.21
-  const radius = 14 * unit
-  const px = (abs(u - middle) - span) * size.x + radius
-  const py = max(bottom - v, v - 0.958) * size.y + radius
-  const ox = max(0, px)
-  const oy = max(0, py)
-  return sqrt(ox * ox + oy * oy) + min(0, max(px, py)) - radius
+  // The panel runs down behind anything above the message box, such as Token Optimizer's bar.
+  // Without the message box's place, assume a one-line box at the foot of the window.
+  const gap = 8 * max(0.8, 2 * span * size.x / 768)
+  const bottom = (active ? max(composer.y, composer.w) : 72 / size.y) + gap / size.y
+  return vec2((abs(u - middle) - span) * size.x, max(bottom - v, v - 0.958) * size.y)
+}
+
+// How much glass a spot has: 0 is none, 1 is full. The message box's place reaches a shader a
+// little late, so soft sides hide the panel trailing behind while the window is resized.
+const glassPane = (u: number, v: number): number => {
+  const shape = glassShape(u, v)
+  const side = clamp(1 - (shape.x - 6) / glassFade, 0, 1)
+  const foot = clamp(-shape.y / 22, 0, 1)
+  return side * side * (3 - 2 * side) * foot * foot * (3 - 2 * foot)
+}
+
+// How far a spot is from any glass, in points: below 0 is inside.
+const glassEdge = (u: number, v: number): number => {
+  const shape = glassShape(u, v)
+  return max(shape.x - 6 - glassFade, shape.y)
 }
 
 GLASS_SOURCE

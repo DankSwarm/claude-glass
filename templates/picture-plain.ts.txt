@@ -3,7 +3,7 @@
 const glassPicture = picture((p): vec4 => {
   const u = p.point.x / size.x
   const v = p.point.y / size.y
-  const pane = clamp(0.5 - glassEdge(u, v), 0, 1)
+  const pane = glassPane(u, v)
   if (pane <= 0) return vec4(0, 0, 0, 0)
   const glass = glassColor(u, v)
   return vec4(glass.x * pane, glass.y * pane, glass.z * pane, pane)

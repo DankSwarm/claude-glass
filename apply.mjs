@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync
 import { join, resolve, sep } from 'node:path'
 
 const FLAGS = ['--liquid']
-const IMPORTS = 'abs buffer clamp composer exp max min mix picture shader size sqrt values vec2 vec4'.split(' ')
+const IMPORTS = 'abs buffer clamp composer exp max mix picture shader size vec2 vec4'.split(' ')
 
 // What the glass blurs: the background at half size, drawn only near the panel.
 const LIVE_SOURCE = `const glassSource: Buffer = buffer({ scale: 0.5, filter: 'mipmap' }, (p): vec4 => {
@@ -77,15 +77,10 @@ function glassOverShader(shader) {
   const isLiquid = flags.includes('--liquid')
   if (isLiquid) check(pictureName === 'pool' && passes.includes('dye') && body.includes(LIQUID_RETURN), 'Unsupported Liquid Light revision')
 
-  // A theme has one list of values, so join it if there is one.
-  const list = /const (\w+) = values\(\{/
-  const listName = before.match(list)?.[1] ?? 'glassPanel'
-  const values = before.match(list) ? '' : 'const glassPanel = values({ glassOpen: [0, 1] })\n'
-
   passes.splice(-1, 0, ...(isLiquid ? [] : ['glassSource']), 'glassAcross', 'glassFrost')
-  return addImports(before.replace(list, match => match + ' glassOpen: [0, 1],'))
-    + body + '\n}\n' + after.trimEnd() + '\n\n' + values
-    + glass(listName + '.glassOpen', isLiquid ? LIQUID_SOURCE : LIVE_SOURCE, isLiquid ? LIQUID_FINISH : PLAIN_FINISH)
+  return addImports(before)
+    + body + '\n}\n' + after.trimEnd() + '\n\n'
+    + glass(isLiquid ? LIQUID_SOURCE : LIVE_SOURCE, isLiquid ? LIQUID_FINISH : PLAIN_FINISH)
     + template('picture-live').replace('GLASS_PICTURE', pictureName)
     + shader.slice(exportAt).replace(/passes: \[[^\]]*\]/, `passes: [${passes.join(', ')}]`)
 }
@@ -93,13 +88,12 @@ function glassOverShader(shader) {
 function glassOverPicture() {
   return `import { ${[...IMPORTS, 'scene'].join(', ')} } from 'claude-code/shader'\n`
     + "import type { Buffer } from 'claude-code/shader'\n\n"
-    + 'const glassPanel = values({ glassOpen: [0, 1] })\n'
-    + glass('glassPanel.glassOpen', LIVE_SOURCE.replace('glassBackdrop(p)', 'scene.sample(p.uv)'), PLAIN_FINISH)
+    + glass(LIVE_SOURCE.replace('glassBackdrop(p)', 'scene.sample(p.uv)'), PLAIN_FINISH)
     + template('picture-plain')
 }
 
-function glass(open, source, finish) {
-  return template('glass').replace('GLASS_OPEN', open).replace('GLASS_SOURCE', source).replace('GLASS_FINISH', finish)
+function glass(source, finish) {
+  return template('glass').replace('GLASS_SOURCE', source).replace('GLASS_FINISH', finish)
 }
 
 function addImports(shader) {
@@ -116,31 +110,24 @@ function addImports(shader) {
 // ---- The hook: what connects the shader to Claude ----
 
 function connectLive(hook) {
-  const element = /<Shader module="\.\/shader\.ts"(?: values=\{(\w+\(\))\})?>/
-  check(element.test(hook), 'Unsupported Backdrop registration')
-  return connect(hook, element, (_, values) =>
-    `<Shader module="./shader.ts" values={{ ${values ? `...${values}, ` : ''}glassOpen: panel?.sheetOpen ? 1 : 0 }}>`)
-    .replace(/(const \{ Shader \} = \$\.ui\.resolve\(e\))[^\n]*/, '$1')
+  check(/<Shader module="\.\/shader\.ts"/.test(hook), 'Unsupported Backdrop registration')
+  return rename(hook)
 }
 
 function connectPlain(hook) {
-  return connect(hook, /return (<Svg [^\n]*\/>)/, (_, svg) => [
+  const drawing = /return (<Svg [^\n]*\/>)/
+  check(/const \{ Svg \} = \$\.ui\.resolve\(e\)/.test(hook) && drawing.test(hook), 'Unsupported Backdrop registration')
+  return rename(hook.replace(drawing, (_, svg) => [
     'const { Shader } = $.ui.resolve(e)',
     `const picture = ${svg}`,
     '',
     '// Without shaders, the theme shows as it always did, with no glass.',
-    'return Shader === undefined ? picture : <Shader module="./shader.ts" values={{ glassOpen: panel?.sheetOpen ? 1 : 0 }}>{picture}</Shader>',
-  ].join('\n    '))
+    'return Shader === undefined ? picture : <Shader module="./shader.ts">{picture}</Shader>',
+  ].join('\n    ')))
 }
 
-function connect(hook, target, replacement) {
-  const handler = /(component: 'Backdrop' \}, )(?:async )?\(\$, e, next\) => \{/
-  const resolved = /\n( *)const \{ Svg \} = \$\.ui\.resolve\(e\)/
-  check(handler.test(hook) && resolved.test(hook) && target.test(hook), 'Unsupported Backdrop registration')
-  return template('token-panel') + hook
-    .replace(handler, '$1async ($, e, next) => {')
-    .replace(resolved, (match, indent) => `${match}\n${indent}const panel = await glassRead($, tokenPanel).catch(() => null)`)
-    .replace(target, replacement)
+function rename(hook) {
+  return hook
     .replace(/const SCENE_NAME = '[^']+'/, `const SCENE_NAME = '${name}'`)
     .replaceAll(`plugin: '${manifest.name}'`, `plugin: '${name}'`)
 }
