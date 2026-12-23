@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync, existsSync, cpSync, mkdirSync, readdirSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 
-const [source, destination, flag] = process.argv.slice(2)
+const [source, destination, ...flags] = process.argv.slice(2)
 function check(ok, message) { if (!ok) throw new Error(message) }
-check(source && destination && (!flag || flag === '--liquid'), 'Usage: node apply.mjs SOURCE NEW_FOLDER [--liquid]')
+check(source && destination && flags.every((flag, i) => ['--liquid', '--purple'].includes(flag) && flags.indexOf(flag) === i), 'Usage: node apply.mjs SOURCE NEW_FOLDER [--liquid] [--purple]')
 const src = resolve(source), dst = resolve(destination)
 check(!existsSync(dst) && !dst.startsWith(src + (process.platform === 'win32' ? '\\' : '/')), 'Choose a new folder outside the source')
 const read = path => readFileSync(path, 'utf8').replaceAll('\r','')
@@ -26,7 +26,7 @@ shader = shader.replace(imports, (_,names)=>{
   return "import { "+[...all].join(', ')+" } from 'claude-code/shader'"
 })
 if (!/import type\s*\{[^}]*\bBuffer\b/.test(shader)) shader = "import type { Buffer } from 'claude-code/shader'\n"+shader
-const liquid = flag === '--liquid'
+const liquid = flags.includes('--liquid')
 let blur = part('blur').replace('GLASS_SOURCE',liquid?'dye':'glassScene')
 const pane = part('pane')
 if (liquid) {
@@ -58,6 +58,14 @@ hook = part('token-panel')+'\n'+hook.replace(handler,'$1async $2')
   .replace(binding,'const { Shader } = $.ui.resolve(e)\n    const panel = await read($,tokenPanel).catch(()=>null)')
   .replace(element,'<Shader module="./shader.ts" values={{open:panel?.sheetOpen ? 1 : 0}}>')
   .replace(/const SCENE_NAME = ['"][^'"]+['"]/, "const SCENE_NAME = '"+id+"'")
+if (flags.includes('--purple')) {
+  // Swap the theme's whole palette; its scene, shader and sound stay as they are.
+  const palette = /\bmakeColors\(\{\n[\s\S]*?\n\}\)/g
+  check(hook.match(palette)?.length === 1, 'Expected a single makeColors palette')
+  hook = hook.replace(palette, () => part('purple'))
+    .replace(/(\btint:\s*)['"][^'"]*['"]/g, "$1'#07020c'")
+    .replace(/(\boverrideColorScheme:\s*)['"]light['"]/g, "$1'dark'")
+}
 function verifyTree(path) {
   for (const item of readdirSync(path,{withFileTypes:true})) {
     check(item.isDirectory() || item.isFile(), 'Only regular files and directories supported')

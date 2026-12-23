@@ -11,10 +11,16 @@ Use Node.js 22 or newer and a trusted, unpacked theme. Run these examples from t
 node apply.mjs "C:\Themes\liquid-light-live" "C:\Themes\liquid-light-live-glass" --liquid
 claude plugin validate "C:\Themes\liquid-light-live-glass"
 
+# The same theme with black and neon purple app colors
+node apply.mjs "C:\Themes\liquid-light-live" "C:\Themes\liquid-light-live-purple" --liquid --purple
+claude plugin validate "C:\Themes\liquid-light-live-purple"
+
 # Other compatible live themes
 node apply.mjs "C:\Themes\light-ribbons-live" "C:\Themes\light-ribbons-live-glass"
 claude plugin validate "C:\Themes\light-ribbons-live-glass"
 ```
+
+`--purple` works with or without `--liquid`. It replaces the theme's app colors and glass tint and always uses dark mode. The animated background keeps its own colors.
 
 The generator copies the plugin manifest and hooks, edits the copy, and adds a glass suffix to the plugin name. It never installs the result. Keep generated themes outside this repository. They contain the original author's files.
 
@@ -34,6 +40,7 @@ Run `/reload-plugins` in Claude Code, then reopen the Code conversation. Check t
 
 - `blur.ts.txt` applies two 13-sample Gaussian passes, first horizontally and then vertically. The kernel uses six render pixels between taps. Liquid Light samples its dye field and compresses highlights before blurring. The general adapter renders the theme's final picture to a texture first.
 - `pane.ts.txt` uses the composer edges, a 14-unit corner radius and 128 or 218 units of clearance. The tint is 0.104 and the blurred color multiplier is 0.91. Change these constants in the templates before building a fresh copy.
+- `purple.ts.txt` holds the `--purple` palette. Edit its hex colors before building to make your own.
 - `token-panel.ts.txt` declares the Token Optimizer session input. The hook reads its sheetOpen flag without writing to the plugin. An unavailable session defaults to collapsed spacing. If you never use Token Optimizer, adjust the 128-unit allowance to suit your composer.
 
 ## Compatibility
