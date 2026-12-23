@@ -1,0 +1,15 @@
+{
+  "name": "liquid-glass",
+  "version": "0.1.5",
+  "description": "Colored ink turning in dark water, worked out live on your graphics card as a real fluid: ribbons of magenta, violet, cyan, green, and gold fold around each other and never repeat, with a wet shine along their edges and a soft glow around the brightest parts, like the oil-and-water light shows of the sixties. The colors drift around the wheel over a few minutes. Move the pointer over the margins to drag the water along and leave a ribbon of color behind it, and press to drop a bloom of ink that pushes the rest outward; a stir keeps turning long after the pointer has left. With quiet sound: a low warm drone and slow glassy tones.",
+  "author": {
+    "name": "ClaudeFolio",
+    "url": "https://claudefolio.com"
+  },
+  "homepage": "https://claudefolio.com/themes",
+  "license": "MIT",
+  "keywords": [
+    "theme",
+    "backdrop"
+  ]
+}

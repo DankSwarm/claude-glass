@@ -1,0 +1,15 @@
+{
+  "name": "purple-gradient",
+  "version": "0.1.0",
+  "description": "A slow deep purple gradient behind the chat, with neon purple app colors.",
+  "author": {
+    "name": "ClaudeFolio",
+    "url": "https://claudefolio.com"
+  },
+  "homepage": "https://claudefolio.com/themes",
+  "license": "MIT",
+  "keywords": [
+    "theme",
+    "backdrop"
+  ]
+}

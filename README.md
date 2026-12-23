@@ -38,6 +38,27 @@ Copy-Item -Recurse "C:\Themes\light-ribbons-live-glass" "$HOME\.claude\skills\li
 
 To remove it, move that folder out of `.claude\skills`, then repeat step 4.
 
+## Finished themes
+
+Ready to install, no building needed. Both have deep purple app colors with neon accents.
+
+| Folder | What it is |
+| --- | --- |
+| `themes/liquid-glass` | Purple liquid that reacts to the pointer and clicks, with soft-edged frosted glass behind the chat |
+| `themes/purple-gradient` | A calm, slow purple gradient. No glass or click effects |
+
+Only one can be installed at a time. Move the old theme's folder out of `.claude\skills`, then copy the new one in, for example:
+
+```powershell
+Copy-Item -Recurse "themes\liquid-glass" "$HOME\.claude\skills\liquid-glass"
+```
+
+Then type `/reload-plugins`, and switch to another conversation and back.
+
+The glass in `themes/liquid-glass` is newer than the glass the tool above adds: its edges are soft, and it runs behind Token Optimizer's bar instead of stopping above it.
+
+**Stuck on a still picture after a restart?** If Claude is force closed while a live background plays, it won't play one again for 5 minutes. Wait, then switch to another conversation and back.
+
 ## Which themes work
 
 | Theme | Works? |
@@ -60,6 +81,7 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 | `templates/picture-live.ts.txt` | Puts the glass over a live theme. |
 | `templates/picture-plain.ts.txt` | Puts the glass over a plain animated theme. |
 | `templates/token-panel.ts.txt` | Notices when Token Optimizer opens. |
+| `themes/` | The finished themes, with ClaudeFolio's license. |
 | `test.mjs` | Checks that the tool still works. Run `node --test`. |
 
 ## How it stays light
@@ -70,4 +92,4 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 
 ## Credit
 
-The themes belong to their authors. Keep their license and name with any copy you share, and don't add built themes to this repository.
+The themes belong to their authors. Keep their license and name with any copy you share. The two in `themes/` are changed versions of ClaudeFolio's Liquid Light Live (MIT, see `themes/LICENSE`).
