@@ -29,16 +29,25 @@ const wheelB = (t: number) => 0.86 - 0.14 * cos(6.2832 * t)
 const STIRRERS = 4
 
 // The standing current: eddies of three sizes that drift through each other, so ink caught in
-// them is stretched and folded into ribbons. It is the slope of one smooth surface turned a
-// quarter turn, which is what keeps it from ever bunching the ink up or pulling it apart.
-const eddyX = (x: number, y: number, t: number) =>
-  34 * sin(x * 0.0058 + 0.11 * t) * cos(y * 0.0071 - 0.08 * t) +
-  24 * sin(x * 0.0131 - 0.17 * t + 1.7) * cos(y * 0.0149 + 0.13 * t + 0.6) +
-  13 * sin(x * 0.0293 + 0.23 * t + 4.1) * cos(y * 0.0317 - 0.19 * t + 2.9)
-const eddyY = (x: number, y: number, t: number) =>
-  -(34 * 0.0058 / 0.0071) * cos(x * 0.0058 + 0.11 * t) * sin(y * 0.0071 - 0.08 * t) -
-  (24 * 0.0131 / 0.0149) * cos(x * 0.0131 - 0.17 * t + 1.7) * sin(y * 0.0149 + 0.13 * t + 0.6) -
-  (13 * 0.0293 / 0.0317) * cos(x * 0.0293 + 0.23 * t + 4.1) * sin(y * 0.0317 - 0.19 * t + 2.9)
+// them is stretched and folded into ribbons. Each size is two or three waves. A wave only pushes along its
+// own crests, so it never bunches the ink up or pulls it apart, and the waves point every way:
+// eddies on a square grid pull the ink into boxy, stepped shapes.
+const current = (x: number, y: number, t: number): vec4 => {
+  const w0 = cos(x * 0.0079102 + 0.0024469 * y + 0.11 * t + 0)
+  const w1 = cos(x * -0.0081076 + 0.0060565 * y - 0.08 * t + 2.2)
+  const w2 = cos(x * -0.0019393 - 0.0089933 * y + 0.09 * t + 4.4)
+  const w3 = cos(x * 0.0117678 + 0.0183272 * y - 0.17 * t + 1.7)
+  const w4 = cos(x * -0.0177896 - 0.0010402 * y + 0.13 * t + 0.6)
+  const w5 = cos(x * 0.0092766 - 0.0174924 * y + 0.15 * t + 3.9)
+  const w6 = cos(x * 0.0330412 + 0.0278302 * y + 0.23 * t + 4.1)
+  const w7 = cos(x * -0.0429615 + 0.0203091 * y - 0.19 * t + 2.9)
+  return vec4(
+    -6.1423 * w0 - 12.4390 * w1 + 20.3176 * w2 - 11.6598 * w3 + 0.8089 * w4 + 12.2415 * w5 - 2.2777 * w6 - 1.5110 * w7,
+    19.8563 * w0 - 16.6515 * w1 - 4.3813 * w2 + 7.4866 * w3 - 13.8328 * w4 + 6.4920 * w5 + 2.7041 * w6 - 3.1963 * w7,
+    0,
+    0,
+  )
+}
 
 // Where each stirrer is and how fast it goes, worked out once a frame, not at every pixel.
 const stirrer: Buffer = buffer({ size: [STIRRERS, 1], float: 32, filter: 'nearest' }, (p): vec4 => {
@@ -92,7 +101,8 @@ const flow: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, (p): v
   const hold = min(1, 900 / max(fast, 1))
   // The standing current rides in the two spare lanes: it is smooth, so this coarse grid holds it.
   const tide = time * pace()
-  return vec4(vx * hold, vy * hold, pace() * eddyX(p.point.x, p.point.y, tide), pace() * eddyY(p.point.x, p.point.y, tide))
+  const drift = current(p.point.x, p.point.y, tide)
+  return vec4(vx * hold, vy * hold, pace() * drift.x, pace() * drift.y)
 })
 
 // Water can't pile up. Where the flow tries to bunch it, the water there pushes back, and that

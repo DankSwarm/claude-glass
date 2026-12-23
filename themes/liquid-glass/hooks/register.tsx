@@ -3,7 +3,7 @@ import type { ElementConstructor, EngineInterface, Register, ThemeSetArgs } from
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
 
-const SCENE_NAME = 'liquid-glass-fit33'
+const SCENE_NAME = 'liquid-glass-fit34'
 
 const { theme, problems } = makeColors({
   label: 'Neon Liquid Glass',

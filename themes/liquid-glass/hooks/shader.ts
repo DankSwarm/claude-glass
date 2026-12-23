@@ -29,16 +29,25 @@ const wheelB = (t: number) => 0.86 - 0.14 * cos(6.2832 * t)
 const STIRRERS = 4
 
 // The standing current: eddies of three sizes that drift through each other, so ink caught in
-// them is stretched and folded into ribbons. It is the slope of one smooth surface turned a
-// quarter turn, which is what keeps it from ever bunching the ink up or pulling it apart.
-const eddyX = (x: number, y: number, t: number) =>
-  34 * sin(x * 0.0058 + 0.11 * t) * cos(y * 0.0071 - 0.08 * t) +
-  24 * sin(x * 0.0131 - 0.17 * t + 1.7) * cos(y * 0.0149 + 0.13 * t + 0.6) +
-  13 * sin(x * 0.0293 + 0.23 * t + 4.1) * cos(y * 0.0317 - 0.19 * t + 2.9)
-const eddyY = (x: number, y: number, t: number) =>
-  -(34 * 0.0058 / 0.0071) * cos(x * 0.0058 + 0.11 * t) * sin(y * 0.0071 - 0.08 * t) -
-  (24 * 0.0131 / 0.0149) * cos(x * 0.0131 - 0.17 * t + 1.7) * sin(y * 0.0149 + 0.13 * t + 0.6) -
-  (13 * 0.0293 / 0.0317) * cos(x * 0.0293 + 0.23 * t + 4.1) * sin(y * 0.0317 - 0.19 * t + 2.9)
+// them is stretched and folded into ribbons. Each size is two or three waves. A wave only pushes along its
+// own crests, so it never bunches the ink up or pulls it apart, and the waves point every way:
+// eddies on a square grid pull the ink into boxy, stepped shapes.
+const current = (x: number, y: number, t: number): vec4 => {
+  const w0 = cos(x * 0.0079102 + 0.0024469 * y + 0.11 * t + 0)
+  const w1 = cos(x * -0.0081076 + 0.0060565 * y - 0.08 * t + 2.2)
+  const w2 = cos(x * -0.0019393 - 0.0089933 * y + 0.09 * t + 4.4)
+  const w3 = cos(x * 0.0117678 + 0.0183272 * y - 0.17 * t + 1.7)
+  const w4 = cos(x * -0.0177896 - 0.0010402 * y + 0.13 * t + 0.6)
+  const w5 = cos(x * 0.0092766 - 0.0174924 * y + 0.15 * t + 3.9)
+  const w6 = cos(x * 0.0330412 + 0.0278302 * y + 0.23 * t + 4.1)
+  const w7 = cos(x * -0.0429615 + 0.0203091 * y - 0.19 * t + 2.9)
+  return vec4(
+    -6.1423 * w0 - 12.4390 * w1 + 20.3176 * w2 - 11.6598 * w3 + 0.8089 * w4 + 12.2415 * w5 - 2.2777 * w6 - 1.5110 * w7,
+    19.8563 * w0 - 16.6515 * w1 - 4.3813 * w2 + 7.4866 * w3 - 13.8328 * w4 + 6.4920 * w5 + 2.7041 * w6 - 3.1963 * w7,
+    0,
+    0,
+  )
+}
 
 // Where each stirrer is and how fast it goes, worked out once a frame, not at every pixel.
 const stirrer: Buffer = buffer({ size: [STIRRERS, 1], float: 32, filter: 'nearest' }, (p): vec4 => {
@@ -92,14 +101,15 @@ const flow: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, (p): v
   const hold = min(1, 900 / max(fast, 1))
   // The standing current rides in the two spare lanes: it is smooth, so this coarse grid holds it.
   const tide = time * pace()
-  return vec4(vx * hold, vy * hold, pace() * eddyX(p.point.x, p.point.y, tide), pace() * eddyY(p.point.x, p.point.y, tide))
+  const drift = current(p.point.x, p.point.y, tide)
+  return vec4(vx * hold, vy * hold, pace() * drift.x, pace() * drift.y)
 })
 
 // Water can't pile up. Where the flow tries to bunch it, the water there pushes back, and that
 // push is what turns a straight shove into a pair of whirls. This buffer is how hard each spot
-// pushes: each of its twelve runs a frame evens it out with the four texels around, starting
+// pushes: each of its eleven runs a frame evens it out with the four texels around, starting
 // from last frame's answer.
-const level: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear', repeat: 12 }, (p): vec4 => {
+const level: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear', repeat: 11 }, (p): vec4 => {
   const x = p.cell.x
   const y = p.cell.y
   const bunch = 0.5 * (flow.at(vec2(x + 1, y)).x - flow.at(vec2(x - 1, y)).x + flow.at(vec2(x, y + 1)).y - flow.at(vec2(x, y - 1)).y)
@@ -178,8 +188,8 @@ const horizontal: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, 
   let gg=0
   let bb=0
   let total=0
-  for(let k=0;k<13;k++){
-    const offset=k-6
+  for(let k=0;k<11;k++){
+    const offset=k-5
     const kernel=exp(-offset*offset/8)
     const ink=dye.sample(vec2(p.uv.x+offset*6/size.x,p.uv.y),2)
     rr+=kernel*(1-exp(-1.65*ink.x))
@@ -194,8 +204,8 @@ const frost: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, (p): 
   let gg=0
   let bb=0
   let total=0
-  for(let k=0;k<13;k++){
-    const offset=k-6
+  for(let k=0;k<11;k++){
+    const offset=k-5
     const kernel=exp(-offset*offset/8)
     const ink=horizontal.sample(vec2(p.uv.x,p.uv.y+offset*6/size.y))
     rr+=kernel*ink.x
@@ -204,6 +214,24 @@ const frost: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, (p): 
     total+=kernel
   }
   return vec4(rr/total,gg/total,bb/total,1)
+})
+// The glow: the same ink, from two coarse levels of its own mipmaps. The graphics card's own
+// enlarging leaves square corners in it, so this averages a few close reads instead. It has a layer
+// of its own because Claude would draw a heavier picture less sharp to keep up.
+const halo: Buffer = buffer({ scale: 0.125, float: 16, filter: 'linear' }, (p): vec4 => {
+  let r = 0
+  let g = 0
+  let b = 0
+  for (let n = 0; n < 4; n++) {
+    const x = (n % 2) - 0.5
+    const y = (n - (n % 2)) / 2 - 0.5
+    const soft = dye.sample(vec2(p.uv.x + (x * 18) / size.x, p.uv.y + (y * 18) / size.y), 4)
+    const wide = dye.sample(vec2(p.uv.x + (x * 72) / size.x, p.uv.y + (y * 72) / size.y), 6)
+    r += 0.075 * soft.x + 0.05 * wide.x
+    g += 0.075 * soft.y + 0.05 * wide.y
+    b += 0.075 * soft.z + 0.05 * wide.z
+  }
+  return vec4(r, g, b, 1)
 })
 const pool = picture((p): vec4 => {
   const u = p.point.x / size.x
@@ -233,26 +261,33 @@ const pool = picture((p): vec4 => {
   let b = 0
   // The wet ink, only where the glass doesn't hide it.
   if (pane < 1) {
-    const c = dye.sample(vec2(u, v), 0)
-    // The glow: the same ink, read from two coarse levels of its own mipmaps.
-    const soft = dye.sample(vec2(u, v), 4)
-    const wide = dye.sample(vec2(u, v), 6)
+    // Four close reads around the spot, because the ink is stored at half the screen's size and one
+    // read alone leaves steps along its edges.
+    const e = 1.2
+    const c0 = dye.sample(vec2(u - e / size.x, v - e / size.y), 0)
+    const c1 = dye.sample(vec2(u + e / size.x, v - e / size.y), 0)
+    const c2 = dye.sample(vec2(u - e / size.x, v + e / size.y), 0)
+    const c3 = dye.sample(vec2(u + e / size.x, v + e / size.y), 0)
+    const cr = 0.25 * (c0.x + c1.x + c2.x + c3.x)
+    const cg = 0.25 * (c0.y + c1.y + c2.y + c3.y)
+    const cb = 0.25 * (c0.z + c1.z + c2.z + c3.z)
+    const around = halo.sample(vec2(u, v))
     // The shine: thick ink stands a little proud of the water, and a lamp up and to the left
     // catches the slopes that face it.
-    const e = 3
-    const cr = dye.sample(vec2(u + e / size.x, v), 0)
-    const ct = dye.sample(vec2(u, v + e / size.y), 0)
-    const high = weight(c.x, c.y, c.z)
-    const slopeX = (weight(cr.x, cr.y, cr.z) - high) * 9
-    const slopeY = (weight(ct.x, ct.y, ct.z) - high) * 9
+    const h0 = weight(c0.x, c0.y, c0.z)
+    const h1 = weight(c1.x, c1.y, c1.z)
+    const h2 = weight(c2.x, c2.y, c2.z)
+    const h3 = weight(c3.x, c3.y, c3.z)
+    const slopeX = (h1 + h3 - h0 - h2) * 5.6
+    const slopeY = (h2 + h3 - h0 - h1) * 5.6
     const flat = 1 / sqrt(slopeX * slopeX + slopeY * slopeY + 1)
     const lit = clamp((0.42 * slopeX - 0.5 * slopeY + 0.76) * flat, 0, 1)
-    const gloss = pow(clamp((0.3 * slopeX - 0.36 * slopeY + 0.9) * flat, 0, 1), 28) * min(1, high * 2.2)
+    const gloss = pow(clamp((0.3 * slopeX - 0.36 * slopeY + 0.9) * flat, 0, 1), 28) * min(1, (h0 + h1 + h2 + h3) * 0.55)
 
     const shade = 0.42 + 0.78 * lit
-    r = c.x * shade + 0.3 * soft.x + 0.2 * wide.x + 0.42 * gloss
-    g = c.y * shade + 0.3 * soft.y + 0.2 * wide.y + 0.42 * gloss
-    b = c.z * shade + 0.3 * soft.z + 0.2 * wide.z + 0.46 * gloss
+    r = cr * shade + around.x + 0.42 * gloss
+    g = cg * shade + around.y + 0.42 * gloss
+    b = cb * shade + around.z + 0.46 * gloss
     // Film: thick ink rolls off toward white instead of clipping, and the corners fall away.
     r = 1 - exp(-1.25 * r)
     g = 1 - exp(-1.25 * g)
@@ -284,4 +319,4 @@ const pool = picture((p): vec4 => {
   )
 })
 
-export default shader({ fps: 30, passes: [stirrer, flow, level, dye, horizontal, frost, pool] })
+export default shader({ fps: 30, passes: [stirrer, flow, level, dye, horizontal, frost, halo, pool] })
