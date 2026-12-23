@@ -1,0 +1,8 @@
+// Lets the glass shrink when the Token Optimizer panel opens. Read only.
+import { atom as glassAtom, read as glassRead } from 'claude-code'
+declare module 'claude-code' {
+  interface PluginState {
+    'token-optimizer': { session: { sheetOpen: boolean } | null }
+  }
+}
+const tokenPanel = glassAtom({ plugin: 'token-optimizer', key: 'session' } as const, null)

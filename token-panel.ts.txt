@@ -1,7 +1,0 @@
-import { atom, read } from 'claude-code'
-declare module 'claude-code' {
-  interface PluginState {
-    'token-optimizer': { session: {sheetOpen:boolean} | null }
-  }
-}
-const tokenPanel = atom({ plugin:'token-optimizer',key:'session' } as const,null)

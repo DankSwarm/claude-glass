@@ -1,5 +1,0 @@
-  // Deep purple water in place of black, outside the reading panel.
-  const lift = 1 - pane
-  // Ink brightness, on the water and through the glass: 1 is the original.
-  const glow = 0.56
-  return vec4((0.012 + 0.078 * lift + glow * r) * edge, (0.01 + 0.03 * lift + glow * g) * edge, (0.032 + 0.138 * lift + glow * b) * edge, 1)

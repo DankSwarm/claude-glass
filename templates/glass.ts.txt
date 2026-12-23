@@ -1,0 +1,62 @@
+// ---- Claude Glass: a frosted panel behind the chat ----
+
+// How far a spot is from the panel's edge, in points: below 0 is inside.
+const glassEdge = (u: number, v: number): number => {
+  const active = composer.z > composer.x
+  const middle = active ? (composer.x + composer.z) * 0.5 : 0.492
+  const span = active ? (composer.z - composer.x) * 0.5 : 0.21
+  // Distances follow the message box's width, so the panel fits at any size.
+  const unit = max(0.8, 2 * span * size.x / 768)
+  const bottom = active ? max(composer.y, composer.w) + (128 + 90 * GLASS_OPEN) * unit / size.y : 0.21
+  const radius = 14 * unit
+  const px = (abs(u - middle) - span) * size.x + radius
+  const py = max(bottom - v, v - 0.958) * size.y + radius
+  const ox = max(0, px)
+  const oy = max(0, py)
+  return sqrt(ox * ox + oy * oy) + min(0, max(px, py)) - radius
+}
+
+GLASS_SOURCE
+
+// The blur: 9 samples across, then 9 down. Each pass skips spots too far away to reach the panel.
+const glassAcross: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, (p): vec4 => {
+  if (glassEdge(p.uv.x, p.uv.y) > 56) return vec4(0, 0, 0, 1)
+  let r = 0
+  let g = 0
+  let b = 0
+  let total = 0
+  for (let k = -4; k <= 4; k++) {
+    const amount = exp(-k * k * 0.28125)
+    const ink = glassTap(p.uv.x + k * 9 / size.x, p.uv.y)
+    r += amount * ink.x
+    g += amount * ink.y
+    b += amount * ink.z
+    total += amount
+  }
+  return vec4(r / total, g / total, b / total, 1)
+})
+const glassFrost: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, (p): vec4 => {
+  if (glassEdge(p.uv.x, p.uv.y) > 12) return vec4(0, 0, 0, 1)
+  let r = 0
+  let g = 0
+  let b = 0
+  let total = 0
+  for (let k = -4; k <= 4; k++) {
+    const amount = exp(-k * k * 0.28125)
+    const ink = glassAcross.sample(vec2(p.uv.x, p.uv.y + k * 9 / size.y))
+    r += amount * ink.x
+    g += amount * ink.y
+    b += amount * ink.z
+    total += amount
+  }
+  return vec4(r / total, g / total, b / total, 1)
+})
+
+// The panel's color: a little gray plus the blurred background. Raise 0.104 for milkier glass.
+const glassColor = (u: number, v: number): vec4 => {
+  const ink = glassFrost.sample(vec2(u, v))
+  const r = 0.104 + 0.91 * ink.x
+  const g = 0.104 + 0.91 * ink.y
+  const b = 0.104 + 0.91 * ink.z
+  GLASS_FINISH
+}
