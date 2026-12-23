@@ -215,18 +215,18 @@ const pool = picture((p): vec4 => {
   const px = abs(u-middle)*size.x - span*size.x
   // Scale UI distances from the prompt width, independent of GPU render resolution.
   const unit = max(0.8,2*span*size.x/768)
-  // The glass runs down behind Token Optimizer's bar to just above the message box. The bar's
-  // height changes from chat to chat and a shader can't read it, so nothing here depends on it.
-  // Without the message box's place, assume a one-line box at the foot of the window.
+  // The glass runs from the top of the window, down behind Token Optimizer's bar, and fades out
+  // behind the message box, so neither end shows. Without the message box's place, assume a
+  // one-line box at the foot of the window.
   const room = 8*unit
-  const bottom = active ? max(composer.y,composer.w) + room/size.y : (72+room)/size.y
-  const py = max(bottom-v,v-0.958)*size.y
+  const top = (active ? max(composer.y,composer.w)*size.y : 72) + room
+  const low = active ? min(composer.y,composer.w)*size.y : 28
   // Soft edges. The message box's place reaches a shader a little late, so a crisp side trails
-  // behind while a panel is resized. The glass is half strength 25 points inside the message
-  // box's edges, and fades over 110 points each way. Raise 25 to pull it in further. The curve has no corners, because the eye sees one as a line.
-  const t = clamp(0.5-(px+25)/220,0,1)
+  // behind while a panel is resized. The glass is half strength in line with the message box,
+  // and fades over 110 points each way. The curve has no corners, because the eye sees one as a line.
+  const t = clamp(0.5-px/220,0,1)
   const side = t*t*t*(t*(6*t-15)+10)
-  const foot = clamp(-py/22,0,1)
+  const foot = clamp((v*size.y-low)/max(top-low,40),0,1)
   const pane = side*foot*foot*(3-2*foot)
   let r = 0
   let g = 0
@@ -273,7 +273,15 @@ const pool = picture((p): vec4 => {
   const glow = 0.56
   // Grain too fine to see, less than one step of screen brightness, breaks up stripes in the fades.
   const grain = (fract(52.9829 * fract(0.0671106 * p.point.x + 0.0058372 * p.point.y)) - 0.5) / 255
-  return vec4((0.012 + 0.078 * lift + glow * r) * edge + grain, (0.01 + 0.03 * lift + glow * g) * edge + grain, (0.032 + 0.138 * lift + glow * b) * edge + grain, 1)
+  // The glass's own shade, for readable text. Claude can add one itself (the theme's glass opacity),
+  // but its sides fade on a line of their own, which shows as a dark outline around the chat.
+  const shade = 0.5 * pane
+  return vec4(
+    mix((0.012 + 0.078 * lift + glow * r) * edge, 0.11, shade) + grain,
+    mix((0.01 + 0.03 * lift + glow * g) * edge, 0.051, shade) + grain,
+    mix((0.032 + 0.138 * lift + glow * b) * edge, 0.2, shade) + grain,
+    1,
+  )
 })
 
 export default shader({ fps: 30, passes: [stirrer, flow, level, dye, horizontal, frost, pool] })

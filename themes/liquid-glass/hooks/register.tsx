@@ -3,7 +3,7 @@ import type { ElementConstructor, EngineInterface, Register, ThemeSetArgs } from
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
 
-const SCENE_NAME = 'liquid-glass-fit28'
+const SCENE_NAME = 'liquid-glass-fit30'
 
 const { theme, problems } = makeColors({
   label: 'Neon Liquid Glass',
@@ -29,7 +29,7 @@ const { theme, problems } = makeColors({
 // costs CPU on every change underneath.
 const LOOK: ThemeSetArgs = {
   colors: theme,
-  backdrop: { scene: SCENE_NAME, glass: { blur: 0, tint: '#1c0d33', opacity: 0.5 } },
+  backdrop: { scene: SCENE_NAME, glass: { blur: 0, tint: '#1c0d33', opacity: 0 } },
 }
 
 // The theme's sound. It is numbers, never a recording: the desktop app makes it from these layers

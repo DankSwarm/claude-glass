@@ -1,0 +1,15 @@
+{
+  "name": "liquid-glass-full",
+  "version": "0.1.5",
+  "description": "Purple liquid that reacts to the pointer and clicks, softly frosted across the whole window.",
+  "author": {
+    "name": "ClaudeFolio",
+    "url": "https://claudefolio.com"
+  },
+  "homepage": "https://claudefolio.com/themes",
+  "license": "MIT",
+  "keywords": [
+    "theme",
+    "backdrop"
+  ]
+}

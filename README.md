@@ -42,16 +42,21 @@ To remove it, move that folder out of `.claude\skills`, then repeat step 4.
 
 ## Finished themes
 
-Ready to install, no building needed. Both have deep purple app colors with neon accents.
+Ready to install, no building needed. All have deep purple app colors with neon accents.
 
 | Folder | What it is |
 | --- | --- |
 | `themes/liquid-glass` | Purple liquid that reacts to the pointer and clicks, with soft-edged frosted glass behind the chat |
+| `themes/liquid-glass-full` | The same liquid, softly frosted across the whole window |
 | `themes/purple-gradient` | A calm, slow purple gradient. No glass or click effects |
 
 **Liquid glass, just after a click**
 
 ![A burst of magenta ink spreading from a click beside the chat](images/liquid-glass-click.png)
+
+**Liquid glass, full window**
+
+![Soft, blurred purple liquid across the whole window](images/liquid-glass-full.png)
 
 **Purple gradient**
 
@@ -104,4 +109,4 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 
 ## Credit
 
-The themes belong to their authors. Keep their license and name with any copy you share. The two in `themes/` are changed versions of ClaudeFolio's Liquid Light Live (MIT, see `themes/LICENSE`).
+The themes belong to their authors. Keep their license and name with any copy you share. The ones in `themes/` are changed versions of ClaudeFolio's Liquid Light Live (MIT, see `themes/LICENSE`).
