@@ -108,6 +108,8 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 - The blur runs at a quarter of the size, only near the panel, with 9 samples each way.
 - Liquid Light's glass reuses ink the theme has already drawn.
 
-## Credit
+## License and credit
+
+The tool is free to use, change and share under the MIT license (see `LICENSE`).
 
 The themes belong to their authors. Keep their license and name with any copy you share. The ones in `themes/` are changed versions of ClaudeFolio's Liquid Light Live (MIT, see `themes/LICENSE`).
