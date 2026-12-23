@@ -7,7 +7,7 @@
 // water is moving at each spot, and "dye" holds the ink. Each frame the water carries itself and the ink a little
 // further, so a stir keeps turning long after the pointer has left. The picture only lights the
 // ink: its slope gives the shine, and a blurred copy of it (the dye buffer's own mipmaps) the glow.
-import {
+import { fract,
   composer, abs, buffer, clamp, cos, dt, exp, max, min, mix, picture, pointers, pow, shader, sin, size, sqrt, still, time, vec2, vec4,
 } from 'claude-code/shader'
 import type { Buffer } from 'claude-code/shader'
@@ -222,11 +222,12 @@ const pool = picture((p): vec4 => {
   const bottom = active ? max(composer.y,composer.w) + room/size.y : (72+room)/size.y
   const py = max(bottom-v,v-0.958)*size.y
   // Soft edges. The message box's place reaches a shader a little late, so a crisp side trails
-  // behind while a panel is resized. The sides fade over FADE points past the text column.
-  const FADE = 110
-  const side = clamp(1-(px-6)/FADE,0,1)
+  // behind while a panel is resized. The glass is half strength 25 points inside the message
+  // box's edges, and fades over 110 points each way. Raise 25 to pull it in further. The curve has no corners, because the eye sees one as a line.
+  const t = clamp(0.5-(px+25)/220,0,1)
+  const side = t*t*t*(t*(6*t-15)+10)
   const foot = clamp(-py/22,0,1)
-  const pane = side*side*(3-2*side)*foot*foot*(3-2*foot)
+  const pane = side*foot*foot*(3-2*foot)
   let r = 0
   let g = 0
   let b = 0
@@ -270,7 +271,9 @@ const pool = picture((p): vec4 => {
   const lift = 1 - pane
   // Ink brightness, on the water and through the glass: 1 is the original.
   const glow = 0.56
-  return vec4((0.012 + 0.078 * lift + glow * r) * edge, (0.01 + 0.03 * lift + glow * g) * edge, (0.032 + 0.138 * lift + glow * b) * edge, 1)
+  // Grain too fine to see, less than one step of screen brightness, breaks up stripes in the fades.
+  const grain = (fract(52.9829 * fract(0.0671106 * p.point.x + 0.0058372 * p.point.y)) - 0.5) / 255
+  return vec4((0.012 + 0.078 * lift + glow * r) * edge + grain, (0.01 + 0.03 * lift + glow * g) * edge + grain, (0.032 + 0.138 * lift + glow * b) * edge + grain, 1)
 })
 
 export default shader({ fps: 30, passes: [stirrer, flow, level, dye, horizontal, frost, pool] })

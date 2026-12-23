@@ -6,7 +6,7 @@ import { purpleHook, purpleInk, purplePicture, purpleReturn } from './purple.mjs
 import { stillPicture } from './still.mjs'
 
 const FLAGS = ['--liquid', '--purple']
-const IMPORTS = 'abs buffer clamp composer exp max mix picture shader size vec2 vec4'.split(' ')
+const IMPORTS = 'abs buffer clamp composer exp fract max mix picture shader size vec2 vec4'.split(' ')
 
 // What the glass blurs: the background at half size, drawn only near the panel.
 const LIVE_SOURCE = `const glassSource: Buffer = buffer({ scale: 0.5, filter: 'mipmap' }, (p): vec4 => {

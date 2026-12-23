@@ -8,6 +8,7 @@ const GLASS_PICTURE = picture((p): vec4 => {
   let glass = vec4(0, 0, 0, 1)
   if (pane < 1) back = glassBackdrop(p)
   if (pane > 0) glass = glassColor(u, v)
-  return vec4(mix(back.x, glass.x, pane), mix(back.y, glass.y, pane), mix(back.z, glass.z, pane), mix(back.w, 1, pane))
+  const grain = pane > 0 ? glassGrain(p.point.x, p.point.y) : 0
+  return vec4(mix(back.x, glass.x, pane) + grain, mix(back.y, glass.y, pane) + grain, mix(back.z, glass.z, pane) + grain, mix(back.w, 1, pane))
 })
 

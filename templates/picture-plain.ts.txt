@@ -6,7 +6,8 @@ const glassPicture = picture((p): vec4 => {
   const pane = glassPane(u, v)
   if (pane <= 0) return vec4(0, 0, 0, 0)
   const glass = glassColor(u, v)
-  return vec4(glass.x * pane, glass.y * pane, glass.z * pane, pane)
+  const grain = glassGrain(p.point.x, p.point.y) * pane
+  return vec4(glass.x * pane + grain, glass.y * pane + grain, glass.z * pane + grain, pane)
 })
 
 export default shader({ fps: 30, passes: [glassSource, glassAcross, glassFrost, glassPicture] })

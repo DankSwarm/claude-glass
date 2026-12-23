@@ -1,6 +1,9 @@
 // ---- Claude Glass: a frosted panel behind the chat ----
 
-// How far the sides fade out past the chat's text, in points. Raise it for softer sides.
+// The sides are half strength glassInset points inside the message box's edges, and fade over
+// glassFade points each way from there. Raise glassInset to pull the glass in, or glassFade for
+// softer sides, but text near the sides gets harder to read over bright backgrounds.
+const glassInset = 25
 const glassFade = 110
 
 // How far a spot is outside the chat's column, and outside its top or bottom, in points.
@@ -19,15 +22,21 @@ const glassShape = (u: number, v: number): vec2 => {
 // little late, so soft sides hide the panel trailing behind while the window is resized.
 const glassPane = (u: number, v: number): number => {
   const shape = glassShape(u, v)
-  const side = clamp(1 - (shape.x - 6) / glassFade, 0, 1)
+  // This curve eases in and out with no corners, because the eye sees a corner as a line.
+  const t = clamp(0.5 - (shape.x + glassInset) / (2 * glassFade), 0, 1)
+  const side = t * t * t * (t * (6 * t - 15) + 10)
   const foot = clamp(-shape.y / 22, 0, 1)
-  return side * side * (3 - 2 * side) * foot * foot * (3 - 2 * foot)
+  return side * foot * foot * (3 - 2 * foot)
 }
+
+// Grain too fine to see, less than one step of screen brightness. It breaks up the stripes that a
+// slow fade would show.
+const glassGrain = (x: number, y: number): number => (fract(52.9829 * fract(0.0671106 * x + 0.0058372 * y)) - 0.5) / 255
 
 // How far a spot is from any glass, in points: below 0 is inside.
 const glassEdge = (u: number, v: number): number => {
   const shape = glassShape(u, v)
-  return max(shape.x - 6 - glassFade, shape.y)
+  return max(shape.x + glassInset - glassFade, shape.y)
 }
 
 GLASS_SOURCE
