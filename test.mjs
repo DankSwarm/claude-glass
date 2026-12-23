@@ -27,7 +27,7 @@ const sky = picture(p => {
 export default shader({ fps: 30, passes: [sky] })
 `
 let count = 0
-function build({ hook, shader, flags = [] }) {
+function build({ hook, shader, scene, flags = [] }) {
   const from = join(work, `theme-${++count}`)
   const to = from + '-out'
   mkdirSync(join(from, 'hooks'), { recursive: true })
@@ -35,6 +35,7 @@ function build({ hook, shader, flags = [] }) {
   writeFileSync(join(from, '.claude-plugin/plugin.json'), '{"name":"demo","version":"1.0.0"}')
   writeFileSync(join(from, 'hooks/register.tsx'), hook)
   if (shader) writeFileSync(join(from, 'hooks/shader.ts'), shader)
+  if (scene) writeFileSync(join(from, 'hooks/scene.js'), scene)
   const run = spawnSync(process.execPath, [join(import.meta.dirname, 'apply.mjs'), from, to, ...flags], { encoding: 'utf8' })
   const read = file => readFileSync(join(to, file), 'utf8')
   return { ...run, to, read }
@@ -65,6 +66,23 @@ test('plain animated theme gets a shader of its own', () => {
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.read('hooks/shader.ts'), /scene\.sample/)
   assert.match(result.read('hooks/register.tsx'), /\{picture\}<\/Shader>/)
+})
+
+const MOVING = 'export const SCENE = ' + JSON.stringify('<svg><style>@keyframes a{0%{opacity:1}50%{opacity:0}}@keyframes b{0%,50%{opacity:0}51%{opacity:1}}'
+  + '.c{fill:red;animation:a 1s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}.d{display:none}}</style>'
+  + '<g style="animation:a 1s infinite"/><g style="animation:b 1s infinite"/><g style="opacity:1;animation:b 1s infinite"/></svg>') + '\n'
+
+test('the picture behind a live theme is made still', () => {
+  const result = build({ hook: live, shader: SHADER, scene: MOVING })
+  assert.equal(result.status, 0, result.stderr)
+  const still = '<svg><style>.c{fill:red}.d{display:none}</style><g/><g style="opacity:0"/><g style="opacity:1"/></svg>'
+  assert.equal(result.read('hooks/scene.js'), 'export const SCENE = ' + JSON.stringify(still) + '\n')
+})
+
+test('the picture of a plain animated theme keeps moving', () => {
+  const result = build({ hook: hookWith('return <Svg source={SCENE} alt="x" />'), scene: MOVING })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.read('hooks/scene.js'), MOVING)
 })
 
 test('a theme with no background is refused, and nothing is written', () => {

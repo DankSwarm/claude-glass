@@ -3,7 +3,7 @@ import type { ElementConstructor, EngineInterface, Register, ThemeSetArgs } from
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
 
-const SCENE_NAME = 'liquid-glass-fit22'
+const SCENE_NAME = 'liquid-glass-fit25'
 
 const { theme, problems } = makeColors({
   label: 'Neon Liquid Glass',
@@ -86,7 +86,7 @@ export const register: Register = on => {
     }
 
     const { Svg } = $.ui.resolve(e)
-    const still = <Svg source={SCENE} alt="Glossy ribbons of green, cyan, violet, and magenta ink swirling and folding into each other in dark water" />
+    const still = <Svg source={SCENE} alt="Dark purple water" />
     // A shader (./shader.ts) draws the scene live on the GPU and answers the pointer. A Claude Code
     // from before shaders gives no Shader, and the Svg is then the whole scene; the app also falls
     // back to it under Reduce Motion or on a weak GPU, so it is a finished picture by itself.

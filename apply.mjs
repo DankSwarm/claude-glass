@@ -3,6 +3,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { purpleHook, purpleInk, purplePicture, purpleReturn } from './purple.mjs'
+import { stillPicture } from './still.mjs'
 
 const FLAGS = ['--liquid', '--purple']
 const IMPORTS = 'abs buffer clamp composer exp max mix picture shader size vec2 vec4'.split(' ')
@@ -56,9 +57,10 @@ mkdirSync(to)
 for (const folder of folders) cpSync(join(from, folder), join(to, folder), { recursive: true })
 writeFileSync(join(to, 'hooks/shader.ts'), changed.shader)
 writeFileSync(join(to, 'hooks/register.tsx'), changed.hook)
-if (isLiquid && isPurple) {
-  const picture = join(to, 'hooks/scene.js')
-  writeFileSync(picture, purplePicture(readText(picture)))
+const picturePath = join(to, 'hooks/scene.js')
+if (isLive && existsSync(picturePath)) {
+  const picture = stillPicture(readText(picturePath))
+  writeFileSync(picturePath, isLiquid && isPurple ? purplePicture(picture) : picture)
 }
 if (folders.includes('types')) renameData(join(to, 'types/index.d.ts'))
 writeFileSync(join(to, '.claude-plugin/plugin.json'), JSON.stringify({ ...manifest, name }, null, 2) + '\n')

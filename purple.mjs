@@ -49,12 +49,6 @@ const INK_CHANGES = [
 `],
 ]
 
-// The simple picture: the same water and ink colors.
-const PICTURE_COLORS = {
-  '#030208': '#120722', '#0b0a1c': '#1c0d33',
-  '#2fd9c8': '#4a5bff', '#4be36a': '#7a2bff', '#b8fff4': '#cfd0ff', '#d6ffd0': '#dfccff',
-}
-
 export function purpleHook(hook, check) {
   const palette = /\bmakeColors\(\{\n[\s\S]*?\n\}\)/g
   check(hook.match(palette)?.length === 1, 'Expected one makeColors palette')
@@ -81,8 +75,13 @@ export function purpleReturn(isGlass) {
   return `return vec4((${r} + ${INK_BRIGHTNESS} * r) * edge, (${g} + ${INK_BRIGHTNESS} * g) * edge, (${b} + ${INK_BRIGHTNESS} * b) * edge, 1)`
 }
 
+// The picture that shows until the liquid starts: only the water, so the ink fades in from nothing.
+// It gets darker toward the corners by the same amounts as the liquid's own picture.
 export function purplePicture(scene) {
-  return scene
-    .replace(/#[0-9a-f]{6}/g, color => PICTURE_COLORS[color] ?? color)
-    .replace(/(stroke-opacity=\\")([\d.]+)/g, (_, start, opacity) => start + +(opacity * INK_BRIGHTNESS).toFixed(4))
+  const stops = [[0, 1], [0.46, 1], [0.75, 0.87], [1, 0.705]].map(([offset, light]) =>
+    `<stop offset="${offset}" stop-color="rgb(${WATER.map(lane => Math.round(lane * light * 255)).join(',')})"/>`)
+  const water = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none"><defs>'
+    + `<radialGradient id="water" r=".7071">${stops.join('')}</radialGradient></defs>`
+    + '<rect width="1600" height="1000" fill="url(#water)"/></svg>'
+  return scene.replace(/(SCENE = )"(?:[^"\\]|\\.)*"/, (_, start) => start + JSON.stringify(water))
 }

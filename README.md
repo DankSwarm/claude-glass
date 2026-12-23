@@ -65,9 +65,9 @@ Then type `/reload-plugins`, and switch to another conversation and back.
 | Plain animated themes | Yes |
 | Themes that only change colors | No, there is no background to frost |
 
-Every ClaudeFolio theme with a background builds and passes Claude's plugin check (150 themes, December 2026). Only Liquid Light Live has been looked at on a real screen.
+Every ClaudeFolio theme with a background builds and passes Claude's plugin check (150 themes, December 2026). Only Liquid Light Live and ASCII Campfire Live have been tried on a real screen.
 
-If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's simple picture instead. That picture has no glass and doesn't react to clicks.
+If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's simple picture instead. That picture has no glass and doesn't react to clicks. For live themes, it doesn't move either. For purple Liquid Light, it is plain dark purple, so the liquid fades straight in.
 
 ## What each file does
 
@@ -75,6 +75,7 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 | --- | --- |
 | `apply.mjs` | The tool you run. Copies a theme and adds the glass. |
 | `purple.mjs` | The `--purple` look: app colors, ink colors and brightness. **Edit this to change the colors.** |
+| `still.mjs` | Stops the hidden picture behind a live theme from moving, which saves a lot of graphics power. |
 | `templates/glass.ts.txt` | The glass itself: its shape, blur and color. **Edit this to change the glass.** |
 | `templates/picture-live.ts.txt` | Puts the glass over a live theme. |
 | `templates/picture-plain.ts.txt` | Puts the glass over a plain animated theme. |
@@ -83,6 +84,7 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 
 ## How it stays light
 
+- **The hidden picture stays still.** Live themes keep a simple picture underneath, and Claude kept redrawing it while it moved. Stopping it cut Liquid Light from about 13% of an RTX 5080 to about 2%, on a 239 Hz screen.
 - The full background isn't drawn where the panel covers it.
 - The blur runs at a quarter of the size, only near the panel, with 9 samples each way.
 - Liquid Light's glass reuses ink the theme has already drawn.
