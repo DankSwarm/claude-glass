@@ -1,0 +1,4 @@
+// A color from a wheel that runs hot magenta, violet, electric blue and back: a cosine a lane.
+const wheelR = (t: number) => 0.5 + 0.45 * cos(6.2832 * t)
+const wheelG = (t: number) => 0.14 - 0.12 * cos(6.2832 * t)
+const wheelB = (t: number) => 0.86 - 0.14 * cos(6.2832 * t)
