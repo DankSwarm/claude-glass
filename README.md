@@ -1,6 +1,8 @@
 # Claude Glass
 
-Puts a frosted glass panel behind the chat in Claude Code desktop, on top of almost any animated theme. The panel follows the message box, and its soft edges fade into the theme. It runs behind Token Optimizer's bar, if you have it.
+![Purple liquid behind a chat, with frosted glass under the text](images/liquid-glass.png)
+
+Puts a frosted glass panel behind the chat in Claude Code desktop, on top of almost any animated theme. The panel follows the message box, and its soft edges fade into the theme close to the box's sides. It runs behind Token Optimizer's bar, if you have it.
 
 It makes a **copy** of a theme with the glass added. The original theme is never changed.
 
@@ -47,6 +49,16 @@ Ready to install, no building needed. Both have deep purple app colors with neon
 | `themes/liquid-glass` | Purple liquid that reacts to the pointer and clicks, with soft-edged frosted glass behind the chat |
 | `themes/purple-gradient` | A calm, slow purple gradient. No glass or click effects |
 
+**Liquid glass, just after a click**
+
+![A burst of magenta ink spreading from a click beside the chat](images/liquid-glass-click.png)
+
+**Purple gradient**
+
+![A dark purple gradient behind a chat](images/purple-gradient.png)
+
+These pictures are drawn from the themes' own code with a sample chat on top. They are not screenshots of Claude.
+
 Only one can be installed at a time. Move the old theme's folder out of `.claude\skills`, then copy the new one in, for example:
 
 ```powershell
@@ -80,6 +92,7 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 | `templates/picture-live.ts.txt` | Puts the glass over a live theme. |
 | `templates/picture-plain.ts.txt` | Puts the glass over a plain animated theme. |
 | `themes/` | The finished themes, with ClaudeFolio's license. |
+| `images/` | The pictures in this guide. |
 | `test.mjs` | Checks that the tool still works. Run `node --test`. |
 
 ## How it stays light
