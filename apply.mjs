@@ -1,73 +1,175 @@
-import { readFileSync, writeFileSync, existsSync, cpSync, mkdirSync, readdirSync } from 'node:fs'
-import { resolve, join } from 'node:path'
+// Adds a frosted glass panel behind the chat to a copy of a Claude Code desktop theme.
+// Usage: node apply.mjs THEME_FOLDER NEW_FOLDER [--liquid]
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
 
-const [source, destination, flag] = process.argv.slice(2)
-function check(ok, message) { if (!ok) throw new Error(message) }
-check(source && destination && (!flag || flag === '--liquid'), 'Usage: node apply.mjs SOURCE NEW_FOLDER [--liquid]')
-const src = resolve(source), dst = resolve(destination)
-check(!existsSync(dst) && !dst.startsWith(src + (process.platform === 'win32' ? '\\' : '/')), 'Choose a new folder outside the source')
-const read = path => readFileSync(path, 'utf8').replaceAll('\r','')
-const part = name => read(new URL('./'+name+'.ts.txt', import.meta.url)).trimEnd()
-const manifest = JSON.parse(read(join(src,'.claude-plugin/plugin.json')))
-const id = manifest.name + '-glass'
-check(/^[a-z0-9-]+$/.test(id) && !manifest.name.endsWith('-glass'), 'Expected a stock plugin')
-let shader = read(join(src,'hooks/shader.ts'))
-let hook = read(join(src,'hooks/register.tsx'))
-check(!/\b(composer|values|glassPanel)\b/.test(shader.replace(/\/\/.*/g,'')), 'Existing shader inputs require manual integration')
-const picture = /const (\w+)\s*=\s*picture\(\(p\)(?:\s*:\s*vec4)?\s*=>\s*\{/
-const name = shader.match(picture)?.[1]
-const passes = /passes:\s*\[([^\]]*)\]/
-const list = shader.match(passes)?.[1].split(',').map(x=>x.trim()).filter(Boolean)
-check(name && list?.at(-1) === name && shader.match(/\bpicture\(/g)?.length === 1, 'Expected a single final picture pass')
-const imports = /import\s*\{([^}]+)\}\s*from ['"]claude-code\/shader['"]/
-check(imports.test(shader), 'Expected named shader imports')
-shader = shader.replace(imports, (_,names)=>{
-  const all = new Set([...names.split(',').map(x=>x.trim()).filter(Boolean), ...'values composer abs buffer clamp exp max min mix sqrt vec2 vec4'.split(' ')])
-  return "import { "+[...all].join(', ')+" } from 'claude-code/shader'"
+const FLAGS = ['--liquid']
+const IMPORTS = 'abs buffer clamp composer exp max min mix picture shader size sqrt values vec2 vec4'.split(' ')
+
+// What the glass blurs: the background at half size, drawn only near the panel.
+const LIVE_SOURCE = `const glassSource: Buffer = buffer({ scale: 0.5, filter: 'mipmap' }, (p): vec4 => {
+  if (glassEdge(p.uv.x, p.uv.y) > 104) return vec4(0, 0, 0, 1)
+  return glassBackdrop(p)
 })
-if (!/import type\s*\{[^}]*\bBuffer\b/.test(shader)) shader = "import type { Buffer } from 'claude-code/shader'\n"+shader
-const liquid = flag === '--liquid'
-let blur = part('blur').replace('GLASS_SOURCE',liquid?'dye':'glassScene')
-const pane = part('pane')
-if (liquid) {
-  const end = '  return vec4((0.012 + r) * edge, (0.01 + g) * edge, (0.032 + b) * edge, 1)'
-  check(shader.includes(end) && name === 'pool' && list.includes('dye'), 'Unsupported Liquid Light revision')
-  shader = shader.replace(picture, match=>blur+'\n'+match).replace(end,pane+'\n'+end)
-  list.splice(-1,0,'glassHorizontal','glassFrost')
-} else {
-  // Finished scene RGB has already been tone mapped.
-  blur = blur.replace(/\(1-exp\(-1\.65\*ink\.([xyz])\)\)/g,'ink.$1')
-  shader = shader.replace(picture,"const glassScene: Buffer = buffer({scale:1,filter:'mipmap'},(p):vec4=>{")
-  const final = [
-    blur, 'const '+name+' = picture((p):vec4=>{',
-    '  const u=p.point.x/size.x', '  const v=p.point.y/size.y',
-    '  const color=glassScene.sample(vec2(u,v))',
-    '  let r=color.x','  let g=color.y','  let b=color.z',pane,
-    '  return vec4(r,g,b,color.w)','})',''
-  ].join('\n')
-  check(shader.includes('export default shader('),'Expected a default shader export')
-  shader = shader.replace('export default shader(',final+'export default shader(')
-  list.splice(-1,0,'glassScene','glassHorizontal','glassFrost')
+const glassTap = (u: number, v: number): vec4 => glassSource.sample(vec2(u, v), 1)`
+const PLAIN_FINISH = 'return vec4(r, g, b, 1)'
+
+// Liquid Light already keeps its ink in a buffer, so its glass blurs that instead.
+const LIQUID_SOURCE = `const glassTap = (u: number, v: number): vec4 => {
+  const ink = dye.sample(vec2(u, v), 2)
+  return vec4(1 - exp(-1.65 * ink.x), 1 - exp(-1.65 * ink.y), 1 - exp(-1.65 * ink.z), 1)
+}`
+const LIQUID_RETURN = 'return vec4((0.012 + r) * edge, (0.01 + g) * edge, (0.032 + b) * edge, 1)'
+const LIQUID_FINISH = `const edge = clamp(1.08 - 0.75 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)), 0, 1)
+  ${LIQUID_RETURN}`
+
+const [source, destination, ...flags] = process.argv.slice(2)
+check(
+  source && destination && flags.every((flag, i) => FLAGS.includes(flag) && flags.indexOf(flag) === i),
+  `Usage: node apply.mjs THEME_FOLDER NEW_FOLDER ${FLAGS.map(flag => `[${flag}]`).join(' ')}`,
+)
+const from = resolve(source)
+const to = resolve(destination)
+check(!existsSync(to) && !to.startsWith(from + sep), 'Choose a new folder outside the theme')
+
+const manifest = JSON.parse(readText(join(from, '.claude-plugin/plugin.json')))
+const name = manifest.name + '-glass'
+check(/^[a-z0-9-]+$/.test(name) && !manifest.name.endsWith('-glass'), 'Expected an original theme, without glass')
+
+const hook = readText(join(from, 'hooks/register.tsx'))
+check(/component:\s*['"]Backdrop['"]/.test(hook), 'This theme only changes colors, so it has no background to frost')
+
+// A live theme draws its background with a shader. A plain one is an animated picture.
+const isLive = existsSync(join(from, 'hooks/shader.ts'))
+check(isLive || !flags.includes('--liquid'), '--liquid is for Liquid Light Live')
+const changed = isLive
+  ? { shader: glassOverShader(readText(join(from, 'hooks/shader.ts'))), hook: connectLive(hook) }
+  : { shader: glassOverPicture(), hook: connectPlain(hook) }
+
+const folders = ['hooks', '.claude-plugin', 'types'].filter(folder => existsSync(join(from, folder)))
+for (const folder of folders) checkFiles(join(from, folder))
+mkdirSync(to)
+for (const folder of folders) cpSync(join(from, folder), join(to, folder), { recursive: true })
+writeFileSync(join(to, 'hooks/shader.ts'), changed.shader)
+writeFileSync(join(to, 'hooks/register.tsx'), changed.hook)
+if (folders.includes('types')) renameData(join(to, 'types/index.d.ts'))
+writeFileSync(join(to, '.claude-plugin/plugin.json'), JSON.stringify({ ...manifest, name }, null, 2) + '\n')
+console.log(`Created ${name} in ${to}\nNext, check it: claude plugin validate "${to}"`)
+
+// ---- The shader: what the graphics card draws ----
+
+function glassOverShader(shader) {
+  check(!/\bcomposer\b/.test(withoutComments(shader)), 'This theme already follows the message box')
+  const picture = /const (\w+) = picture\(\(?p\)?(?:: vec4)? => \{/
+  const pictureName = shader.match(picture)?.[1]
+  const passes = shader.match(/passes: \[([^\]]*)\]/)?.[1].split(',').map(pass => pass.trim()).filter(Boolean)
+  check(pictureName && passes?.at(-1) === pictureName && shader.match(/\bpicture\(/g).length === 1, 'Expected one picture, drawn last')
+
+  // The theme's picture becomes a function, so it can be drawn only where it shows.
+  const start = shader.search(picture)
+  const end = shader.indexOf('\n})', start)
+  const exportAt = shader.indexOf('export default shader(')
+  check(end > start && exportAt > end, 'Expected the shader export after the picture')
+  const before = shader.slice(0, start)
+  const body = shader.slice(start, end).replace(picture, 'const glassBackdrop = (p: Pixel): vec4 => {')
+  const after = shader.slice(end + '\n})'.length, exportAt)
+
+  const isLiquid = flags.includes('--liquid')
+  if (isLiquid) check(pictureName === 'pool' && passes.includes('dye') && body.includes(LIQUID_RETURN), 'Unsupported Liquid Light revision')
+
+  // A theme has one list of values, so join it if there is one.
+  const list = /const (\w+) = values\(\{/
+  const listName = before.match(list)?.[1] ?? 'glassPanel'
+  const values = before.match(list) ? '' : 'const glassPanel = values({ glassOpen: [0, 1] })\n'
+
+  passes.splice(-1, 0, ...(isLiquid ? [] : ['glassSource']), 'glassAcross', 'glassFrost')
+  return addImports(before.replace(list, match => match + ' glassOpen: [0, 1],'))
+    + body + '\n}\n' + after.trimEnd() + '\n\n' + values
+    + glass(listName + '.glassOpen', isLiquid ? LIQUID_SOURCE : LIVE_SOURCE, isLiquid ? LIQUID_FINISH : PLAIN_FINISH)
+    + template('picture-live').replace('GLASS_PICTURE', pictureName)
+    + shader.slice(exportAt).replace(/passes: \[[^\]]*\]/, `passes: [${passes.join(', ')}]`)
 }
-shader = shader.replace(passes,'passes: ['+list.join(', ')+']')
-const handler = /(component:\s*['"]Backdrop['"]\s*\},\s*)(?:async )?(\(\$,\s*e,\s*next\)\s*=>)/
-const binding = /const \{ Shader \} = \$\.ui\.resolve\(e\)[^\n]*/
-const element = /<Shader module=["']\.\/shader\.ts["']>/
-check(handler.test(hook) && binding.test(hook) && element.test(hook) && hook.includes('$.plugin.name'), 'Unsupported Backdrop registration')
-hook = part('token-panel')+'\n'+hook.replace(handler,'$1async $2')
-  .replace(binding,'const { Shader } = $.ui.resolve(e)\n    const panel = await read($,tokenPanel).catch(()=>null)')
-  .replace(element,'<Shader module="./shader.ts" values={{open:panel?.sheetOpen ? 1 : 0}}>')
-  .replace(/const SCENE_NAME = ['"][^'"]+['"]/, "const SCENE_NAME = '"+id+"'")
-function verifyTree(path) {
-  for (const item of readdirSync(path,{withFileTypes:true})) {
-    check(item.isDirectory() || item.isFile(), 'Only regular files and directories supported')
-    if (item.isDirectory()) verifyTree(join(path,item.name))
+
+function glassOverPicture() {
+  return `import { ${[...IMPORTS, 'scene'].join(', ')} } from 'claude-code/shader'\n`
+    + "import type { Buffer } from 'claude-code/shader'\n\n"
+    + 'const glassPanel = values({ glassOpen: [0, 1] })\n'
+    + glass('glassPanel.glassOpen', LIVE_SOURCE.replace('glassBackdrop(p)', 'scene.sample(p.uv)'), PLAIN_FINISH)
+    + template('picture-plain')
+}
+
+function glass(open, source, finish) {
+  return template('glass').replace('GLASS_OPEN', open).replace('GLASS_SOURCE', source).replace('GLASS_FINISH', finish)
+}
+
+function addImports(shader) {
+  const named = /import \{([^}]+)\} from 'claude-code\/shader'/
+  check(named.test(shader), 'Expected named shader imports')
+  const types = shader.match(/import type \{([^}]+)\} from 'claude-code\/shader'\n/)
+  const kinds = new Set([...(types?.[1].split(',').map(kind => kind.trim()).filter(Boolean) ?? []), 'Buffer', 'Pixel'])
+  return shader.replace(types?.[0] ?? '', '').replace(named, (_, names) => {
+    const all = new Set([...names.split(',').map(item => item.trim()).filter(Boolean), ...IMPORTS])
+    return `import { ${[...all].join(', ')} } from 'claude-code/shader'\nimport type { ${[...kinds].join(', ')} } from 'claude-code/shader'`
+  })
+}
+
+// ---- The hook: what connects the shader to Claude ----
+
+function connectLive(hook) {
+  const element = /<Shader module="\.\/shader\.ts"(?: values=\{(\w+\(\))\})?>/
+  check(element.test(hook), 'Unsupported Backdrop registration')
+  return connect(hook, element, (_, values) =>
+    `<Shader module="./shader.ts" values={{ ${values ? `...${values}, ` : ''}glassOpen: panel?.sheetOpen ? 1 : 0 }}>`)
+    .replace(/(const \{ Shader \} = \$\.ui\.resolve\(e\))[^\n]*/, '$1')
+}
+
+function connectPlain(hook) {
+  return connect(hook, /return (<Svg [^\n]*\/>)/, (_, svg) => [
+    'const { Shader } = $.ui.resolve(e)',
+    `const picture = ${svg}`,
+    '',
+    '// Without shaders, the theme shows as it always did, with no glass.',
+    'return Shader === undefined ? picture : <Shader module="./shader.ts" values={{ glassOpen: panel?.sheetOpen ? 1 : 0 }}>{picture}</Shader>',
+  ].join('\n    '))
+}
+
+function connect(hook, target, replacement) {
+  const handler = /(component: 'Backdrop' \}, )(?:async )?\(\$, e, next\) => \{/
+  const resolved = /\n( *)const \{ Svg \} = \$\.ui\.resolve\(e\)/
+  check(handler.test(hook) && resolved.test(hook) && target.test(hook), 'Unsupported Backdrop registration')
+  return template('token-panel') + hook
+    .replace(handler, '$1async ($, e, next) => {')
+    .replace(resolved, (match, indent) => `${match}\n${indent}const panel = await glassRead($, tokenPanel).catch(() => null)`)
+    .replace(target, replacement)
+    .replace(/const SCENE_NAME = '[^']+'/, `const SCENE_NAME = '${name}'`)
+    .replaceAll(`plugin: '${manifest.name}'`, `plugin: '${name}'`)
+}
+
+// Some themes save data under their own name, so the copy needs its new name there too.
+function renameData(path) {
+  writeFileSync(path, readText(path).replaceAll(`'${manifest.name}'`, `'${name}'`))
+}
+
+// ---- Small helpers ----
+
+function check(ok, message) {
+  if (ok) return
+  console.error('Error: ' + message)
+  process.exit(1)
+}
+function readText(path) {
+  check(existsSync(path), 'Missing file: ' + path)
+  return readFileSync(path, 'utf8').replaceAll('\r', '')
+}
+function template(file) {
+  return readText(join(import.meta.dirname, 'templates', file + '.ts.txt'))
+}
+function withoutComments(code) {
+  return code.replace(/\/\/.*/g, '')
+}
+function checkFiles(folder) {
+  for (const item of readdirSync(folder, { withFileTypes: true })) {
+    check(item.isDirectory() || item.isFile(), 'Only regular files and folders are supported')
+    if (item.isDirectory()) checkFiles(join(folder, item.name))
   }
 }
-for (const folder of ['hooks','.claude-plugin']) verifyTree(join(src,folder))
-mkdirSync(dst)
-for (const folder of ['hooks','.claude-plugin']) cpSync(join(src,folder),join(dst,folder),{recursive:true})
-writeFileSync(join(dst,'hooks/shader.ts'),shader)
-writeFileSync(join(dst,'hooks/register.tsx'),hook)
-writeFileSync(join(dst,'.claude-plugin/plugin.json'),JSON.stringify({...manifest,name:id},null,2)+'\n')
-console.log('Created '+id+' in '+dst+'. Validate before installing.')

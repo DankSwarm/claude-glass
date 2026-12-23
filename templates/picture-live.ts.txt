@@ -1,0 +1,13 @@
+
+// What shows. The full background is drawn only where the panel doesn't cover it.
+const GLASS_PICTURE = picture((p): vec4 => {
+  const u = p.point.x / size.x
+  const v = p.point.y / size.y
+  const pane = clamp(0.5 - glassEdge(u, v), 0, 1)
+  let back = vec4(0, 0, 0, 1)
+  let glass = vec4(0, 0, 0, 1)
+  if (pane < 1) back = glassBackdrop(p)
+  if (pane > 0) glass = glassColor(u, v)
+  return vec4(mix(back.x, glass.x, pane), mix(back.y, glass.y, pane), mix(back.z, glass.z, pane), mix(back.w, 1, pane))
+})
+

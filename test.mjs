@@ -1,0 +1,81 @@
+// Run with: node --test
+// Builds glass onto tiny made-up themes and checks the result. Needs nothing installed.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+
+const work = mkdtempSync(join(tmpdir(), 'claude-glass-'))
+after(() => rmSync(work, { recursive: true, force: true }))
+
+const LIVE = 'return Shader === undefined ? still : <Shader module="./shader.ts">{still}</Shader>'
+const hookWith = body => `const SCENE_NAME = 'demo'
+export const register = on => {
+  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+    const { Svg } = $.ui.resolve(e)
+    ${body}
+  })
+}
+`
+const SHADER = `import { picture, shader, vec4 } from 'claude-code/shader'
+const sky = picture(p => {
+  return vec4(p.uv.x, 0, 0, 1)
+})
+
+export default shader({ fps: 30, passes: [sky] })
+`
+let count = 0
+function build({ hook, shader, flags = [] }) {
+  const from = join(work, `theme-${++count}`)
+  const to = from + '-out'
+  mkdirSync(join(from, 'hooks'), { recursive: true })
+  mkdirSync(join(from, '.claude-plugin'))
+  writeFileSync(join(from, '.claude-plugin/plugin.json'), '{"name":"demo","version":"1.0.0"}')
+  writeFileSync(join(from, 'hooks/register.tsx'), hook)
+  if (shader) writeFileSync(join(from, 'hooks/shader.ts'), shader)
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, 'apply.mjs'), from, to, ...flags], { encoding: 'utf8' })
+  const read = file => readFileSync(join(to, file), 'utf8')
+  return { ...run, to, read }
+}
+const live = hookWith(`const still = <Svg source={SCENE} alt="x" />\n    const { Shader } = $.ui.resolve(e)\n    ${LIVE}`)
+
+test('live theme: glass joins the theme shader', () => {
+  const result = build({ hook: live, shader: SHADER })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.read('hooks/shader.ts'), /passes: \[glassSource, glassAcross, glassFrost, sky\]/)
+  assert.doesNotMatch(result.read('hooks/shader.ts'), /GLASS_/)
+  assert.match(result.read('hooks/register.tsx'), /values=\{\{ glassOpen: /)
+  assert.equal(JSON.parse(result.read('.claude-plugin/plugin.json')).name, 'demo-glass')
+})
+
+test('live theme with its own values keeps them', () => {
+  const result = build({
+    hook: live.replace('<Shader module="./shader.ts">', '<Shader module="./shader.ts" values={hands()}>'),
+    shader: SHADER.replace('const sky', 'const clock = values({ hour: [0, 1] })\nconst sky'),
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.read('hooks/shader.ts'), /values\(\{ glassOpen: \[0, 1\], hour: \[0, 1\] \}\)/)
+  assert.match(result.read('hooks/register.tsx'), /values=\{\{ \.\.\.hands\(\), glassOpen: /)
+})
+
+test('plain animated theme gets a shader of its own', () => {
+  const result = build({ hook: hookWith('return <Svg source={SCENE} alt="x" />') })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.read('hooks/shader.ts'), /scene\.sample/)
+  assert.match(result.read('hooks/register.tsx'), /\{picture\}<\/Shader>/)
+})
+
+test('a theme with no background is refused, and nothing is written', () => {
+  const result = build({ hook: 'export const register = on => {}' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /only changes colors/)
+  assert.equal(existsSync(result.to), false)
+})
+
+test('an unknown option is refused', () => {
+  const result = build({ hook: live, shader: SHADER, flags: ['--nope'] })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Usage/)
+})
