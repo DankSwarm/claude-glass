@@ -46,7 +46,7 @@ test('live theme: glass joins the theme shader', () => {
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.read('hooks/shader.ts'), /passes: \[glassSource, glassAcross, glassFrost, sky\]/)
   assert.doesNotMatch(result.read('hooks/shader.ts'), /GLASS_/)
-  assert.match(result.read('hooks/register.tsx'), /values=\{\{ glassOpen: /)
+  assert.match(result.read('hooks/register.tsx'), /SCENE_NAME = 'demo-glass'/)
   assert.equal(JSON.parse(result.read('.claude-plugin/plugin.json')).name, 'demo-glass')
 })
 
@@ -56,8 +56,8 @@ test('live theme with its own values keeps them', () => {
     shader: SHADER.replace('const sky', 'const clock = values({ hour: [0, 1] })\nconst sky'),
   })
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.read('hooks/shader.ts'), /values\(\{ glassOpen: \[0, 1\], hour: \[0, 1\] \}\)/)
-  assert.match(result.read('hooks/register.tsx'), /values=\{\{ \.\.\.hands\(\), glassOpen: /)
+  assert.match(result.read('hooks/shader.ts'), /values\(\{ hour: \[0, 1\] \}\)/)
+  assert.match(result.read('hooks/register.tsx'), /values=\{hands\(\)\}/)
 })
 
 test('plain animated theme gets a shader of its own', () => {

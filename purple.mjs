@@ -32,17 +32,21 @@ const wheelG = (t: number) => 0.14 - 0.12 * cos(6.2832 * t)
 const wheelB = (t: number) => 0.86 - 0.14 * cos(6.2832 * t)
 `
 
-// Less work for the graphics card, and softer clicks, so Claude is less likely to fall back to the
-// simple picture that ignores the mouse.
-const LIGHTER = [
-  ['each of its twelve runs', 'each of its eight runs'],
-  ['repeat: 12 }', 'repeat: 8 }'],
-  ['const dye: Buffer = buffer({ scale: 0.5,', 'const dye: Buffer = buffer({ scale: 0.4,'],
-  ['burst * 2600 * dx', 'burst * 1800 * dx'],
-  ['burst * 2600 * dy', 'burst * 1800 * dy'],
-  ['clamp(1 - finger.age * 4, 0, 1) * exp(-d2 / 5200) * 16 * dt', 'clamp(1 - finger.age * 3, 0, 1) * exp(-d2 / 5200) * 9 * dt'],
+// Small changes to the liquid itself: what to find, and what to put there.
+const INK_CHANGES = [
   // The shine follows the ink's thickness, so weigh it for ink with little green.
   ['0.3 * r + 0.55 * g + 0.15 * b', '0.4 * r + 0.25 * g + 0.35 * b'],
+  // The water starts empty and fills slowly, so ribbons of ink fade in over the first second.
+  ['  let b = c.z * thin\n', `  let b = c.z * thin
+  if (time < 3) {
+    const bend = sin(p.point.x * 0.0052 + 1.9 * sin(p.point.y * 0.0043 + 0.7) + 1.3 * sin(p.point.x * 0.0021 - p.point.y * 0.0034))
+    const ribbon = 0.75 * pow(0.5 + 0.5 * bend, 3) * 2 * exp(-2 * time) * dt
+    const tint = 0.5 + 0.3 * sin(p.point.x * 0.0017 + p.point.y * 0.0026)
+    r += ribbon * wheelR(tint)
+    g += ribbon * wheelG(tint)
+    b += ribbon * wheelB(tint)
+  }
+`],
 ]
 
 // The simple picture: the same water and ink colors.
@@ -64,9 +68,9 @@ export function purpleInk(shader, check) {
   const wheel = /\/\/ A color from a wheel[^\n]*\n(?:const wheel[RGB] = [^\n]*\n){3}/
   check(wheel.test(shader), 'Unsupported Liquid Light revision')
   let changed = shader.replace(wheel, () => INK)
-  for (const [from, to] of LIGHTER) {
+  for (const [from, to] of INK_CHANGES) {
     check(changed.split(from).length === 2, 'Unsupported Liquid Light revision')
-    changed = changed.replace(from, to)
+    changed = changed.replace(from, () => to)
   }
   return changed
 }
