@@ -84,7 +84,7 @@ Then type `/reload-plugins`, and switch to another conversation and back.
 
 Every ClaudeFolio theme with a background builds and passes Claude's plugin check (150 themes, December 2026). Only Liquid Light Live and ASCII Campfire Live have been tried on a real screen.
 
-If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's simple picture instead. That picture has no glass and doesn't react to clicks. For live themes, it doesn't move either. For purple Liquid Light, it is plain dark purple, so the liquid fades straight in.
+If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's simple picture instead. That picture has no glass and doesn't react to clicks. For live themes, it doesn't move either, and it is a little darker so text stays readable. For purple Liquid Light, it is plain dark purple, so the liquid fades straight in.
 
 ## What each file does
 
@@ -92,6 +92,7 @@ If your graphics card is busy, or Reduce Motion is on, Claude shows a theme's si
 | --- | --- |
 | `apply.mjs` | The tool you run. Copies a theme and adds the glass. |
 | `purple.mjs` | The `--purple` look: app colors, ink colors and brightness. **Edit this to change the colors.** |
+| `shade.mjs` | Turns off Claude's own dark layer behind the chat, which showed as an outline, and shades the glass instead. |
 | `still.mjs` | Stops the hidden picture behind a live theme from moving, which saves a lot of graphics power. |
 | `templates/glass.ts.txt` | The glass itself: its shape, blur and color. **Edit this to change the glass.** |
 | `templates/picture-live.ts.txt` | Puts the glass over a live theme. |

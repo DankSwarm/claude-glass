@@ -3,10 +3,11 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { purpleHook, purpleInk, purplePicture, purpleReturn } from './purple.mjs'
+import { shadeGlass, shadePicture, takeShade } from './shade.mjs'
 import { stillPicture } from './still.mjs'
 
 const FLAGS = ['--liquid', '--purple']
-const IMPORTS = 'abs buffer clamp composer exp fract max mix picture shader size vec2 vec4'.split(' ')
+const IMPORTS = 'abs buffer clamp composer exp fract max min mix picture shader size vec2 vec4'.split(' ')
 
 // What the glass blurs: the background at half size, drawn only near the panel.
 const LIVE_SOURCE = `const glassSource: Buffer = buffer({ scale: 0.5, filter: 'mipmap' }, (p): vec4 => {
@@ -43,6 +44,9 @@ check(/component:\s*['"]Backdrop['"]/.test(hook), 'This theme only changes color
 const isLiquid = flags.includes('--liquid')
 const isPurple = flags.includes('--purple')
 if (isPurple) hook = purpleHook(hook, check)
+const taken = takeShade(hook)
+hook = taken.hook
+const shade = taken.shade
 
 // A live theme draws its background with a shader. A plain one is an animated picture.
 const isLive = existsSync(join(from, 'hooks/shader.ts'))
@@ -58,9 +62,10 @@ for (const folder of folders) cpSync(join(from, folder), join(to, folder), { rec
 writeFileSync(join(to, 'hooks/shader.ts'), changed.shader)
 writeFileSync(join(to, 'hooks/register.tsx'), changed.hook)
 const picturePath = join(to, 'hooks/scene.js')
-if (isLive && existsSync(picturePath)) {
-  const picture = stillPicture(readText(picturePath))
-  writeFileSync(picturePath, isLiquid && isPurple ? purplePicture(picture) : picture)
+if (existsSync(picturePath)) {
+  const picture = isLive ? stillPicture(readText(picturePath)) : readText(picturePath)
+  // Purple Liquid Light starts from plain dark water, which needs no shade.
+  writeFileSync(picturePath, isLiquid && isPurple ? purplePicture(picture) : shadePicture(picture, shade, isLive))
 }
 if (folders.includes('types')) renameData(join(to, 'types/index.d.ts'))
 writeFileSync(join(to, '.claude-plugin/plugin.json'), JSON.stringify({ ...manifest, name }, null, 2) + '\n')
@@ -109,7 +114,7 @@ function glassOverPicture() {
 }
 
 function glass(source, finish) {
-  return template('glass').replace('GLASS_SOURCE', source).replace('GLASS_FINISH', finish)
+  return shadeGlass(template('glass').replace('GLASS_SOURCE', source).replace('GLASS_FINISH', finish), shade)
 }
 
 function addImports(shader) {

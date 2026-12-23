@@ -85,6 +85,34 @@ test('the picture of a plain animated theme keeps moving', () => {
   assert.equal(result.read('hooks/scene.js'), MOVING)
 })
 
+const LAYER = "const look = { glass: { blur: 0, tint: '#ff0033', opacity: 0.4 } }\n"
+
+test("Claude's layer behind the chat moves into the glass", () => {
+  const result = build({ hook: LAYER + live, shader: SHADER, scene: MOVING })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.read('hooks/register.tsx'), /tint: '#ff0033', opacity: 0 \}/)
+  assert.match(result.read('hooks/shader.ts'), /const shade = 0\.4\n  const tint = vec4\(1, 0, 0\.2, 1\)/)
+  assert.match(result.read('hooks/scene.js'), /fill=\\"#ff0033\\" opacity=\\"0\.4\\"\/><\/svg>"\n$/)
+})
+
+test('the glass loads every shader function it uses', () => {
+  const themes = [{ hook: live, shader: SHADER }, { hook: hookWith('return <Svg source={SCENE} alt="x" />') }]
+  for (const theme of themes) {
+    const code = build(theme).read('hooks/shader.ts').replace(/\/\/.*/g, '')
+    const loaded = new Set(code.match(/import \{([^}]+)\} from/)[1].split(',').map(name => name.trim()))
+    const made = new Set([...code.matchAll(/const (\w+)/g)].map(match => match[1]))
+    const used = [...code.matchAll(/(?<![.\w])([a-z]\w*)\(/g)].map(match => match[1])
+    const missing = used.filter(name => !loaded.has(name) && !made.has(name) && !['for', 'if'].includes(name))
+    assert.deepEqual([...new Set(missing)], [])
+  }
+})
+
+test('a plain theme is only shaded under Reduce Motion', () => {
+  const result = build({ hook: LAYER + hookWith('return <Svg source={SCENE} alt="x" />'), scene: MOVING })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.read('hooks/scene.js'), /\.glass-shade\{opacity:0\}@media \(prefers-reduced-motion:reduce\)\{\.glass-shade\{opacity:0\.4\}\}/)
+})
+
 test('a theme with no background is refused, and nothing is written', () => {
   const result = build({ hook: 'export const register = on => {}' })
   assert.equal(result.status, 1)

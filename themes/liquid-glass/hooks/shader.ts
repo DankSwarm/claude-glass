@@ -222,9 +222,9 @@ const pool = picture((p): vec4 => {
   const top = (active ? max(composer.y,composer.w)*size.y : 72) + room
   const low = active ? min(composer.y,composer.w)*size.y : 28
   // Soft edges. The message box's place reaches a shader a little late, so a crisp side trails
-  // behind while a panel is resized. The glass is half strength in line with the message box,
-  // and fades over 110 points each way. The curve has no corners, because the eye sees one as a line.
-  const t = clamp(0.5-px/220,0,1)
+  // behind while a panel is resized. The glass is half strength 10 points outside the message
+  // box, and fades over 110 points each way. Raise 10 to move it out. The curve has no corners, because the eye sees one as a line.
+  const t = clamp(0.5-(px-10)/220,0,1)
   const side = t*t*t*(t*(6*t-15)+10)
   const foot = clamp((v*size.y-low)/max(top-low,40),0,1)
   const pane = side*foot*foot*(3-2*foot)
