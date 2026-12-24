@@ -52,7 +52,11 @@ async function applyLook($: EngineInterface): Promise<void> {
   }
   set ??= await $.theme.set(LOOK)
 
-  $.ui.status(set.isDrawn ? undefined : set.reason)
+  // A theme that only waits for a window to attach has a requestId. That is normal at startup, so
+  // it shows no message; any other reason is a real problem and does.
+  const isWaiting = !set.isDrawn && set.requestId !== undefined
+
+  $.ui.status(set.isDrawn || isWaiting ? undefined : set.reason)
 }
 
 export const register: Register = on => {
